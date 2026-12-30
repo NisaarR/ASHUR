@@ -1,0 +1,9 @@
+[package]
+name = "ashur-execution"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+ashur-primitives = { path = "../ashur-primitives" }
+sha2 = "0.10"

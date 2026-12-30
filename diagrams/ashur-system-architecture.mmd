@@ -1,0 +1,8 @@
+flowchart TB
+ C[Clients: wallets, dApps, games, AI agents] --> N[Network and transaction admission]
+ N --> B[PoS / BFT consensus — proposed]
+ B --> E[Deterministic execution: native VM + isolated EVM]
+ E --> S[State, receipts and state root]
+ S --> D[Node storage: RocksDB, batches, snapshots]
+ S --> A[Archive network: integrity and recovery]
+ A -. historical availability, not consensus authority .- D

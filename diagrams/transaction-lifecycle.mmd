@@ -1,0 +1,8 @@
+flowchart TB
+ C[Construct transaction with chain ID] --> S[Sign canonical domain-separated bytes]
+ S --> V[Decode, check version, key/address and signature]
+ V --> M[Mempool admission: nonce, funds, fees, limits, duplicate]
+ M --> P[Consensus orders transaction]
+ P --> E[Deterministic execution against parent state]
+ E --> R[Block, receipts, state root]
+ R --> D[Atomic persistence and finalized status]

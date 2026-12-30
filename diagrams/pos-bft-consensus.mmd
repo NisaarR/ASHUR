@@ -1,0 +1,7 @@
+flowchart LR
+ V[Stake-weighted validator set] --> P[Selected proposer]
+ P --> B[Block proposal]
+ B --> X[Validators execute and verify]
+ X --> Q[Protocol-defined quorum and commit certificate]
+ Q --> F[Finalized block and state root]
+ F --> S[Atomic persistence]

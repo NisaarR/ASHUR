@@ -1,0 +1,22 @@
+# Glossary
+
+- **ASHUR:** project/network name.
+- **ASH:** working native-token symbol, not finalized.
+- **BFT:** Byzantine Fault Tolerance.
+- **Canonical encoding:** unique byte representation of a protocol object.
+- **Chain ID:** network identifier included in signed data to prevent cross-network replay.
+- **Commit certificate:** evidence that required voting power committed a block under the specified consensus rules.
+- **Domain separation:** unique cryptographic context per object/protocol version.
+- **EVM:** Ethereum Virtual Machine.
+- **Finality:** protocol-defined point at which a block is committed under stated assumptions.
+- **Mempool:** temporary pool of candidate transactions.
+- **Nonce:** per-account sequence value for ordering/replay protection.
+- **State root:** cryptographic commitment to state.
+- **Validator set:** validators and voting powers active for a consensus period.
+- **AUEP:** ASHUR Unified Execution Protocol concept.
+- **AAIP:** ASHUR AI Agent Protocol concept.
+- **AVCP:** ASHUR Verifiable Compute Protocol concept.
+- **AAEP:** ASHUR Adaptive Execution Protocol concept.
+- **AARP:** ASHUR Archive Replication Protocol concept.
+- **ANPP:** ASHUR Native Privacy Protocol concept.
+- **ASIP:** ASHUR Secure Interchain Protocol concept.

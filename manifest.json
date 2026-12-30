@@ -1,0 +1,23 @@
+{
+  "name": "ASHUR_PROJECT_BIBLE",
+  "purpose": "AI-readable project knowledge base for ASHUR",
+  "status": "planning_and_prototype",
+  "read_order": [
+    "AGENTS.md",
+    "README.md",
+    "00_FOUNDATION/PROJECT_VISION.md",
+    "00_FOUNDATION/STATUS_REGISTER.md",
+    "01_ARCHITECTURE/SYSTEM_OVERVIEW.md",
+    "03_ENGINEERING/SECURITY_MODEL.md",
+    "04_ROADMAP/MILESTONES.md",
+    "07_OPEN_QUESTIONS.md"
+  ],
+  "diagrams": [
+    "diagrams/ai-agent-control.svg",
+    "diagrams/ashur-system-architecture.svg",
+    "diagrams/pos-bft-consensus.svg",
+    "diagrams/storage-archive-tiers.svg",
+    "diagrams/transaction-lifecycle.svg"
+  ],
+  "rule": "Proposals and diagrams are not finalized protocol specifications; human approval is required for security-critical decisions."
+}

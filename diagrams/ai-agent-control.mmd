@@ -1,0 +1,7 @@
+flowchart TB
+ O[Owner approves task] --> D[AI project director]
+ D --> E[Engineering agents implement]
+ E --> Q[Independent QA, tests, security review, CI]
+ Q --> R{Change risk?}
+ R -->|Routine scope| N[Return diff for owner review]
+ R -->|Security critical| H[Explicit human approval required]
