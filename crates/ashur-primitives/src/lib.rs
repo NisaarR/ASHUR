@@ -52,6 +52,80 @@ pub struct Account {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct UnsignedTransaction {
+    pub version: u16,
+    pub chain_id: u64,
+    pub sender: Address,
+    pub recipient: Address,
+    pub amount: u128,
+    pub fee: u128,
+    pub nonce: u64,
+}
+
+impl UnsignedTransaction {
+    pub fn new(
+        version: u16,
+        chain_id: u64,
+        sender: Address,
+        recipient: Address,
+        amount: u128,
+        fee: u128,
+        nonce: u64,
+    ) -> Self {
+        Self {
+            version,
+            chain_id,
+            sender,
+            recipient,
+            amount,
+            fee,
+            nonce,
+        }
+    }
+
+    pub fn signing_payload(&self) -> Result<[u8; 133], PayloadError> {
+        if self.version != 1 {
+            return Err(PayloadError::UnsupportedVersion);
+        }
+
+        let mut payload = [0u8; 133];
+        payload[0..SIGNATURE_DOMAIN.len()].copy_from_slice(SIGNATURE_DOMAIN);
+        payload[19..21].copy_from_slice(&self.version.to_be_bytes());
+        payload[21..29].copy_from_slice(&self.chain_id.to_be_bytes());
+        payload[29..61].copy_from_slice(&self.sender.to_bytes());
+        payload[61..93].copy_from_slice(&self.recipient.to_bytes());
+        payload[93..109].copy_from_slice(&self.amount.to_be_bytes());
+        payload[109..125].copy_from_slice(&self.fee.to_be_bytes());
+        payload[125..133].copy_from_slice(&self.nonce.to_be_bytes());
+        Ok(payload)
+    }
+
+    pub fn from_transaction(transaction: &Transaction) -> Self {
+        Self {
+            version: transaction.version,
+            chain_id: transaction.chain_id,
+            sender: transaction.sender,
+            recipient: transaction.recipient,
+            amount: transaction.amount,
+            fee: transaction.fee,
+            nonce: transaction.nonce,
+        }
+    }
+}
+
+impl From<&Transaction> for UnsignedTransaction {
+    fn from(transaction: &Transaction) -> Self {
+        Self::from_transaction(transaction)
+    }
+}
+
+impl From<Transaction> for UnsignedTransaction {
+    fn from(transaction: Transaction) -> Self {
+        Self::from_transaction(&transaction)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Transaction {
     pub version: u16,
     pub chain_id: u64,
@@ -65,6 +139,10 @@ pub struct Transaction {
 }
 
 impl Transaction {
+    pub fn unsigned(&self) -> UnsignedTransaction {
+        UnsignedTransaction::from_transaction(self)
+    }
+
     pub fn signing_bytes(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(SIGNATURE_DOMAIN.len() + 96);
         bytes.extend_from_slice(SIGNATURE_DOMAIN);
@@ -265,6 +343,21 @@ pub enum EncodingError {
     UnsupportedVersion,
     InvalidPublicKey,
 }
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum PayloadError {
+    UnsupportedVersion,
+}
+
+impl std::fmt::Display for PayloadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::UnsupportedVersion => write!(f, "unsupported transaction version"),
+        }
+    }
+}
+
+impl std::error::Error for PayloadError {}
 
 pub struct State {
     accounts: HashMap<Address, Account>,
@@ -785,6 +878,138 @@ mod tests {
         assert_eq!(
             hex(&transaction_id),
             "52eb9ba6ed8a924edf655db2db99a033bf3da9f88e58667fc01ee85faa9fbb5e"
+        );
+    }
+
+    #[test]
+    fn unsigned_transaction_fields_are_preserved() {
+        let sender = address(&key(1));
+        let recipient = address(&key(2));
+        let unsigned = UnsignedTransaction::new(1, 7, sender, recipient, 100, 5, 42);
+
+        assert_eq!(unsigned.version, 1);
+        assert_eq!(unsigned.chain_id, 7);
+        assert_eq!(unsigned.sender, sender);
+        assert_eq!(unsigned.recipient, recipient);
+        assert_eq!(unsigned.amount, 100);
+        assert_eq!(unsigned.fee, 5);
+        assert_eq!(unsigned.nonce, 42);
+    }
+
+    #[test]
+    fn signing_payload_is_exactly_133_bytes_and_has_fixed_layout() {
+        let sender = address(&key(1));
+        let recipient = address(&key(2));
+        let unsigned = UnsignedTransaction::new(1, 7, sender, recipient, 100, 5, 42);
+        let payload = unsigned.signing_payload().unwrap();
+
+        assert_eq!(payload.len(), 133);
+        assert_eq!(&payload[0..19], SIGNATURE_DOMAIN);
+        assert_eq!(&payload[19..21], &1u16.to_be_bytes());
+        assert_eq!(&payload[21..29], &7u64.to_be_bytes());
+        assert_eq!(&payload[29..61], &sender.to_bytes());
+        assert_eq!(&payload[61..93], &recipient.to_bytes());
+        assert_eq!(&payload[93..109], &100u128.to_be_bytes());
+        assert_eq!(&payload[109..125], &5u128.to_be_bytes());
+        assert_eq!(&payload[125..133], &42u64.to_be_bytes());
+    }
+
+    #[test]
+    fn signing_payload_rejects_unknown_version() {
+        let unsigned =
+            UnsignedTransaction::new(2, 7, address(&key(1)), address(&key(2)), 100, 5, 0);
+
+        assert_eq!(
+            unsigned.signing_payload(),
+            Err(PayloadError::UnsupportedVersion)
+        );
+    }
+
+    #[test]
+    fn signing_payload_matches_transaction_signing_bytes() {
+        let sender = address(&key(1));
+        let recipient = address(&key(2));
+        let tx = Transaction::sign([1; 32], 7, sender, recipient, 100, 5, 42);
+        let unsigned = UnsignedTransaction::from_transaction(&tx);
+
+        assert_eq!(
+            unsigned.signing_payload().unwrap().to_vec(),
+            tx.signing_bytes()
+        );
+    }
+
+    #[test]
+    fn unsigned_conversion_does_not_include_signature_or_public_key() {
+        let tx = Transaction::sign([1; 32], 7, address(&key(1)), address(&key(2)), 100, 5, 0);
+        let unsigned: UnsignedTransaction = (&tx).into();
+
+        assert_eq!(unsigned, tx.unsigned());
+        assert_eq!(
+            unsigned.signing_payload().unwrap().to_vec(),
+            tx.signing_bytes()
+        );
+    }
+
+    #[test]
+    fn signing_payload_field_mutation_changes_exact_payload() {
+        let sender = address(&key(1));
+        let recipient = address(&key(2));
+        let mut unsigned = UnsignedTransaction::new(1, 7, sender, recipient, 100, 5, 0);
+        let before = unsigned.signing_payload().unwrap();
+
+        unsigned.amount = 101;
+        let after = unsigned.signing_payload().unwrap();
+
+        assert_ne!(before, after);
+        assert_eq!(&after[93..109], &101u128.to_be_bytes());
+    }
+
+    #[test]
+    fn signing_payload_supports_boundary_values() {
+        let unsigned = UnsignedTransaction::new(
+            1,
+            u64::MAX,
+            address(&key(1)),
+            address(&key(2)),
+            u128::MAX,
+            u128::MAX,
+            u64::MAX,
+        );
+        let payload = unsigned.signing_payload().unwrap();
+
+        assert_eq!(&payload[21..29], &u64::MAX.to_be_bytes());
+        assert_eq!(&payload[93..109], &u128::MAX.to_be_bytes());
+        assert_eq!(&payload[109..125], &u128::MAX.to_be_bytes());
+        assert_eq!(&payload[125..133], &u64::MAX.to_be_bytes());
+    }
+
+    #[test]
+    fn signing_payload_is_signed_and_verified_verbatim() {
+        let tx = Transaction::sign([1; 32], 7, address(&key(1)), address(&key(2)), 100, 5, 0);
+
+        assert_eq!(
+            tx.unsigned().signing_payload().unwrap().to_vec(),
+            tx.signing_bytes()
+        );
+        assert_eq!(tx.verify_signature(), Ok(()));
+    }
+
+    #[test]
+    fn signing_payload_independent_golden_vector() {
+        let unsigned = UnsignedTransaction {
+            version: 1,
+            chain_id: 7,
+            sender: Address([0x11; 32]),
+            recipient: Address([0x22; 32]),
+            amount: 100,
+            fee: 5,
+            nonce: 42,
+        };
+        let payload = unsigned.signing_payload().unwrap();
+
+        assert_eq!(
+            hex(&payload),
+            "41534855522f5349474e41545552452f56310000010000000000000007111111111111111111111111111111111111111111111111111111111111111122222222222222222222222222222222222222222222222222222222222222220000000000000000000000000000006400000000000000000000000000000005000000000000002a"
         );
     }
 
